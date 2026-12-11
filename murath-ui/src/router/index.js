@@ -36,6 +36,12 @@ const router = createRouter({
           meta: { title: 'Contact' },
         },
         {
+          path: 'login',
+          name: 'login',
+          component: () => import('@/views/LoginView.vue'),
+          meta: { title: 'Staff login' },
+        },
+        {
           path: ':pathMatch(.*)*',
           name: 'not-found',
           component: () => import('@/views/NotFoundView.vue'),

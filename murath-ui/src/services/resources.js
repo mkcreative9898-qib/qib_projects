@@ -27,7 +27,7 @@ export function getService(id) {
   return api.get(resources.serviceDetail(id))
 }
 
-export async function createInquiry(payload) {
+export async function ensureCsrf() {
   try {
     if (!readCookie('csrftoken')) {
       await api.get(resources.csrf)
@@ -37,5 +37,9 @@ export async function createInquiry(payload) {
       throw error
     }
   }
+}
+
+export async function createInquiry(payload) {
+  await ensureCsrf()
   return api.post(resources.inquiries, payload)
 }

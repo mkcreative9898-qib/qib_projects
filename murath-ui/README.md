@@ -32,9 +32,9 @@ murath-ui/
     ├── content/        company facts and the four services
     ├── layouts/
     ├── router/
-    ├── services/       placeholder Django resource paths
-    ├── stores/         Pinia (catalog, inquiry)
-    └── views/          Home, Services, About, Contact
+    ├── services/       Django resource paths, including staff auth
+    ├── stores/         Pinia (catalog, inquiry, staff session)
+    └── views/          Home, Services, About, Contact, Staff login
 ```
 
 ## Scripts
@@ -89,3 +89,64 @@ Inquiry JSON:
 ```
 
 If the API is down, times out, or refuses the post, the form shows that the inquiry was not sent and repeats the phone number and email.
+
+## Staff login
+
+The UI route is `/login`. It is for Murath staff only. The form posts through `src/api/client.js` (cookies and the Django CSRF header). The password is sent in that request and is not written to Pinia, `localStorage`, or the page after a successful sign-in.
+
+Defined in `src/services/auth.js`.
+
+### POST `/api/auth/login/`
+
+Request JSON:
+
+```json
+{ "username": "string", "password": "string" }
+```
+
+`username` is the staff username or an email. The JSON key is always `username`.
+
+Response `200`:
+
+```json
+{
+  "token": "string",
+  "user": { "id": 1, "username": "string", "name": "string" }
+}
+```
+
+Response `401` when the staff user is missing, inactive, or the password does not match. The form shows that error. The token from a `200` is kept in the Pinia auth store only, and later calls send `Authorization: Bearer <token>`.
+
+### POST `/api/auth/logout/`
+
+`Authorization: Bearer <token>`, plus the CSRF header. `200` or `204`. No response body is required.
+
+### GET `/api/auth/me/`
+
+`Authorization: Bearer <token>`.
+
+Response `200`:
+
+```json
+{ "id": 1, "username": "string", "name": "string" }
+```
+
+Response `401` when the token is missing or not valid.
+
+### Django wiring
+
+Staff accounts live in database `murath_data`, schema `murath_db`, table `murath_db.staff_users`.
+
+Columns: `id`, `username`, `password_hash`, `name`, `is_active`, `created_at`.
+
+Store only a Django password hash in `password_hash` (`django.contrib.auth.hashers`). Do not store plaintext passwords. The login view looks up the row by `username` (or by email if that value was typed into the username field), rejects rows with `is_active` false, checks the hash, and returns the token plus `{ id, username, name }`.
+
+URL patterns and views to add on the Django side:
+
+```python
+path("api/auth/login/", StaffLoginView.as_view()),
+path("api/auth/logout/", StaffLogoutView.as_view()),
+path("api/auth/me/", StaffMeView.as_view()),
+```
+
+`StaffLoginView` reads `murath_db.staff_users`. `StaffLogoutView` and `StaffMeView` require the bearer token. No secrets belong in this frontend.

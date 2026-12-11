@@ -25,12 +25,25 @@ export function readCookie(name) {
   return match ? decodeURIComponent(match.slice(prefix.length)) : ''
 }
 
+let readAuthToken = () => ''
+
+/** Pinia registers this so the token stays in the store, not in this module. */
+export function bindAuthToken(reader) {
+  readAuthToken = typeof reader === 'function' ? reader : () => ''
+}
+
 api.interceptors.request.use((config) => {
   const method = (config.method || 'get').toLowerCase()
   if (['post', 'put', 'patch', 'delete'].includes(method)) {
-    const token = readCookie('csrftoken')
-    if (token) {
-      config.headers['X-CSRFToken'] = token
+    const csrf = readCookie('csrftoken')
+    if (csrf) {
+      config.headers['X-CSRFToken'] = csrf
+    }
+  }
+  if (!config.skipAuth) {
+    const authToken = readAuthToken()
+    if (authToken) {
+      config.headers.Authorization = `Bearer ${authToken}`
     }
   }
   return config
